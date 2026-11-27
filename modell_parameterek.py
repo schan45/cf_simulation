@@ -105,10 +105,10 @@ PK_TUNING = {
 # Per row: kill_max [1/h], inhibition_max [0,1], EC50 [mg/L].
 # Zeros mean explicitly unmodelled action, NOT proven biological neutrality.
 PD_ROWS = {
-    "PA":  {"tobramycin": (2.0, 0, 100), "aztreonam": (1.8, 0, 100), "azithromycin": (0, 0, 1)},
+    "PA":  {"tobramycin": (.5, 0, 10), "aztreonam": (0.3, 0, 10), "azithromycin": (0, 0, 1)},
     "BCC": {"tobramycin": (0, 0, 100), "aztreonam": (0, 0, 100), "azithromycin": (0, 0, 1)},
-    "SA":  {"tobramycin": (1.0, 0, 100), "aztreonam": (0, 0, 100), "azithromycin": (0, .85, 1)},
-    "HI":  {"tobramycin": (1.0, 0, 100), "aztreonam": (1.0, 0, 100), "azithromycin": (0, .85, 1)},
+    "SA":  {"tobramycin": (.3, 0, 10), "aztreonam": (0, 0, 100), "azithromycin": (0, .85, 1)},
+    "HI":  {"tobramycin": (.3, 0, 10), "aztreonam": (.3, 0, 10), "azithromycin": (0, .85, 1)},
     "SM":  {"tobramycin": (0, 0, 100), "aztreonam": (0, 0, 100), "azithromycin": (0, 0, 1)},
     "VD":  {"tobramycin": (0, 0, 100), "aztreonam": (0, 0, 100), "azithromycin": (0, 0, 1)},
     "PM":  {"tobramycin": (0, 0, 100), "aztreonam": (0, 0, 100), "azithromycin": (0, 0, 1)},
