@@ -134,15 +134,24 @@ def plot_results(result: Result, snapshot_days: Sequence[float], detection_limit
     axes_r[0].set_title("Gyógyszer-specifikus rezisztens fenotipusok (nem MIC-meres)")
     axes_r[0].legend(fontsize=8, ncols=2)
     axes_r[-1].set_xlabel("Idő [nap]")
-    immune, ax_immune = plt.subplots(figsize=(10, 3), layout="constrained")
-    ax_immune.plot(days, result.immune_recovery, color="#009E73")
-    ax_immune.set(title="Modellbeli immun-felépülési proxy (nem FEV1-mérés)",
-                  xlabel="Idő [nap]", ylabel="Felépülési hányad [0–1]", ylim=(0, 1))
-    ax_immune.grid(alpha=.25)
-    return {
-        "szimulacios_gorbek": fig, "mikrobiom_idopontok": bars,
-        "rezisztens_frakciok": resistance, "immun_felepules": immune,
-    }
+    figures = {"szimulacios_gorbek": fig, "mikrobiom_idopontok": bars, "rezisztens_frakciok": resistance}
+    if result.recovery_fraction is not None and "PA" in result.species:
+        recovery, axes_h = plt.subplots(3, 1, figsize=(11, 8), sharex=True, layout="constrained")
+        axes_h[0].plot(days, result.recovery_fraction, color="#19867a")
+        axes_h[0].set_ylim(0, 1.02)
+        axes_h[0].set_ylabel("Recovery (0–1)")
+        axes_h[0].set_title("Hipotetikus környezeti és immunológiai visszacsatolás")
+        axes_h[1].plot(days, result.immune_clearance_h, color="#0072B2")
+        axes_h[1].set_ylabel("Immun-clearance [1/h]")
+        pa_k = result.effective_capacity_cfu_ml[:, result.species.index("PA")]
+        axes_h[2].plot(days, pa_k, color="#D55E00")
+        axes_h[2].set_ylabel("PA effektív K [CFU/mL]")
+        axes_h[2].set_xlabel("Idő [nap]")
+        for ax in axes_h:
+            ax.grid(alpha=.2)
+            ax.set_xlim(days[0], days[-1])
+        figures["recovery"] = recovery
+    return figures
 
 
 def save_results(
@@ -160,18 +169,22 @@ def save_results(
     with (output_dir / "idosor.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(
-            ["time_h", "time_days", "immune_recovery_fraction"]
+            ["time_h", "time_days"]
             + [f"{s}_CFU_mL" for s in result.species]
             + [f"{s}_log10_CFU_mL_censored" for s in result.species]
             + [f"{s}_percent" for s in (*result.species, "Others")]
             + [f"{d}_mg_L" for d in DRUGS]
             + [f"{s}_{d}_R_fraction" for s in result.species for d in DRUGS]
+            + ["recovery_fraction", "immune_clearance_h"]
+            + [f"{s}_effective_K_CFU_mL" for s in result.species]
         )
         for k, t in enumerate(result.time_h):
             writer.writerow(
-                [t, t / 24, result.immune_recovery[k], *result.populations[k], *log_counts[k], *pct[k],
+                [t, t / 24, *result.populations[k], *log_counts[k], *pct[k],
                  *result.concentration_mg_l[k],
-                 *[v if np.isfinite(v) else "" for v in fractions[k].ravel()]]
+                 *[v if np.isfinite(v) else "" for v in fractions[k].ravel()],
+                 result.recovery_fraction[k], result.immune_clearance_h[k],
+                 *result.effective_capacity_cfu_ml[k]]
             )
     with (output_dir / "idopontok.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
@@ -186,8 +199,9 @@ def save_results(
         output_dir / "allapotok.npz", time_h=result.time_h,
         species=np.array(result.species), drugs=np.array(DRUGS), phenotype_bits=PHENOTYPES,
         phenotype_cfu_ml=result.phenotype_cfu_ml,
-        concentration_mg_l=result.concentration_mg_l, immune_recovery=result.immune_recovery,
-        others_cfu_ml=result.others_cfu_ml,
+        concentration_mg_l=result.concentration_mg_l, others_cfu_ml=result.others_cfu_ml,
+        recovery_fraction=result.recovery_fraction, immune_clearance_h=result.immune_clearance_h,
+        effective_capacity_cfu_ml=result.effective_capacity_cfu_ml,
     )
     import scipy
     manifest = {

@@ -7,7 +7,7 @@ Bounds are exploratory, NOT confidence intervals. See modell_modszertan.md.
 import numpy as np
 
 from mikrobiom_modell import (
-    DailyDose, Ecology, Model, Patient, PD, PK, immune_clearance,
+    DailyDose, Ecology, Model, Patient, PD, PK, Recovery, immune_clearance,
 )
 
 SPECIES = {
@@ -148,6 +148,15 @@ DISEASE_WEIGHTS = {
 # ALL immune weights are user-requested hypothetical scenarios, not clinical estimates.
 PATIENT = Patient(lung_category="moderate", comorbidities=("pancreatic_insufficiency",))
 
+# Hypothetical recovery feedback; original r, K, PK, PD and interactions are unchanged.
+DYNAMIC_IMMUNITY = True
+DYNAMIC_CAPACITY = True
+RECOVERY_TIME_DAYS = 7.0
+DETERIORATION_TIME_DAYS = 14.0
+IMMUNE_RECOVERY_MULTIPLIER = 2.0
+PA_CAPACITY_REDUCTION = .90
+RECOVERY_DEADBAND = .05
+
 DURATION_DAYS = 14.0
 OUTPUT_STEP_H = .5
 MAX_STEP_H = .5
@@ -174,7 +183,25 @@ REGIMEN = (
 # DailyDose("tobramycin", day=1, daily_mg=600, administrations=2, hours=(8, 20))
 
 
-def build_model(selected: tuple[str, ...] = SELECTED_SPECIES, patient: Patient = PATIENT) -> Model:
+# Streamlit defaults from the supplied CSVs and screenshot; CLI example stays unchanged.
+UI_DURATION_DAYS = 15
+UI_SNAPSHOT_DAYS = (0, 3, 7, 10, 14, 15)
+UI_SELECTED_SPECIES = ("PA", "SA", "SS", "VD", "BCC", "HI", "SM", "PM", "FN", "RM")
+UI_INITIAL_PERCENTAGES = {"PA": 50., "SA": 10., "SS": 10., "VD": 5., "BCC": 1.,
+                          "HI": 2., "SM": 4., "PM": 2., "FN": 3., "RM": 3.}
+UI_INITIAL_CFU_ML = {s: pct / 100 * 1.3e8 for s, pct in UI_INITIAL_PERCENTAGES.items()}
+UI_OTHERS_CFU_ML = 1.3e7
+# (selected, total mg/day, administrations/day, active calendar days)
+UI_REGIMEN = {
+    "tobramycin": (True, 600., 2, (8, 9, 10)),
+    "aztreonam": (True, 750., 3, tuple(range(4, 16))),
+    "azithromycin": (False, 300., 2, ()),
+}
+
+
+def build_model(selected: tuple[str, ...] = SELECTED_SPECIES, patient: Patient = PATIENT,
+                *, dynamic_immunity: bool = DYNAMIC_IMMUNITY,
+                dynamic_capacity: bool = DYNAMIC_CAPACITY) -> Model:
     if not selected or len(set(selected)) != len(selected) or set(selected) - set(SPECIES):
         raise ValueError("Select distinct species from SPECIES.")
     if not np.isfinite(INTERACTION_SCALE) or INTERACTION_SCALE < 0:
@@ -199,4 +226,11 @@ def build_model(selected: tuple[str, ...] = SELECTED_SPECIES, patient: Patient =
         np.array([K_TABLE[s][0] for s in selected]), a,
     )
     clearance = immune_clearance(patient, IMMUNE_BASE_H, LUNG_WEIGHTS, DISEASE_WEIGHTS)
-    return Model(ecology, PK_PARAMETERS, {s: PD_PARAMETERS[s] for s in selected}, clearance)
+    recovery = Recovery(
+        recovery_time_days=RECOVERY_TIME_DAYS,
+        deterioration_time_days=DETERIORATION_TIME_DAYS,
+        immune_multiplier=IMMUNE_RECOVERY_MULTIPLIER if dynamic_immunity else 1.0,
+        pa_capacity_reduction=PA_CAPACITY_REDUCTION if dynamic_capacity else 0.0,
+        deadband=RECOVERY_DEADBAND,
+    ) if dynamic_immunity or dynamic_capacity else None
+    return Model(ecology, PK_PARAMETERS, {s: PD_PARAMETERS[s] for s in selected}, clearance, recovery)
