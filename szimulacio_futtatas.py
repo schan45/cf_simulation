@@ -134,7 +134,15 @@ def plot_results(result: Result, snapshot_days: Sequence[float], detection_limit
     axes_r[0].set_title("Gyógyszer-specifikus rezisztens fenotipusok (nem MIC-meres)")
     axes_r[0].legend(fontsize=8, ncols=2)
     axes_r[-1].set_xlabel("Idő [nap]")
-    return {"szimulacios_gorbek": fig, "mikrobiom_idopontok": bars, "rezisztens_frakciok": resistance}
+    immune, ax_immune = plt.subplots(figsize=(10, 3), layout="constrained")
+    ax_immune.plot(days, result.immune_recovery, color="#009E73")
+    ax_immune.set(title="Modellbeli immun-felépülési proxy (nem FEV1-mérés)",
+                  xlabel="Idő [nap]", ylabel="Felépülési hányad [0–1]", ylim=(0, 1))
+    ax_immune.grid(alpha=.25)
+    return {
+        "szimulacios_gorbek": fig, "mikrobiom_idopontok": bars,
+        "rezisztens_frakciok": resistance, "immun_felepules": immune,
+    }
 
 
 def save_results(
@@ -152,7 +160,7 @@ def save_results(
     with (output_dir / "idosor.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(
-            ["time_h", "time_days"]
+            ["time_h", "time_days", "immune_recovery_fraction"]
             + [f"{s}_CFU_mL" for s in result.species]
             + [f"{s}_log10_CFU_mL_censored" for s in result.species]
             + [f"{s}_percent" for s in (*result.species, "Others")]
@@ -161,7 +169,7 @@ def save_results(
         )
         for k, t in enumerate(result.time_h):
             writer.writerow(
-                [t, t / 24, *result.populations[k], *log_counts[k], *pct[k],
+                [t, t / 24, result.immune_recovery[k], *result.populations[k], *log_counts[k], *pct[k],
                  *result.concentration_mg_l[k],
                  *[v if np.isfinite(v) else "" for v in fractions[k].ravel()]]
             )
@@ -178,7 +186,8 @@ def save_results(
         output_dir / "allapotok.npz", time_h=result.time_h,
         species=np.array(result.species), drugs=np.array(DRUGS), phenotype_bits=PHENOTYPES,
         phenotype_cfu_ml=result.phenotype_cfu_ml,
-        concentration_mg_l=result.concentration_mg_l, others_cfu_ml=result.others_cfu_ml,
+        concentration_mg_l=result.concentration_mg_l, immune_recovery=result.immune_recovery,
+        others_cfu_ml=result.others_cfu_ml,
     )
     import scipy
     manifest = {

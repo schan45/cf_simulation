@@ -96,3 +96,8 @@ python -m unittest test_ui -v
 A tesztek az adatkonverziót, hibás bemeneteket, napi dózisokat, végső CFU-t,
 valamint a Streamlit tényleges felépülését, futtatását és ZIP-exportját ellenőrzik.
 A modell eredeti matematikai verifikációja az eredeti projektben külön szerepel.
+
+
+## Immun-felépülési visszacsatolás
+
+A modell a teljes baktériumterhelés csökkenésekor egy 0–1 közötti felépülési állapotot növel, ami az effektív immun-clearance-t fokozatosan a mild kategóriához tartozó súly felé emeli. A feltáró paraméterek a modellparaméter-fájlban: IMMUNE_RECOVERY_HALF_BURDEN_CFU_ML és IMMUNE_RECOVERY_RATE_H. A q kezdeti állapota a simulate(..., initial_immune_recovery=...) argumentummal adható meg. Ez a visszacsatolás demonstrációs feltevés; nem FEV1-alapú klinikai konverzió.

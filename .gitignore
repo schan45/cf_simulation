@@ -5,3 +5,9 @@ venv/
 .env
 .streamlit/secrets.toml
 .pytest_cache/
+*.ipynb
+eletkori_esetek/
+eredmenyek/
+eletkori_esetek_futtatasi_kimenetek/
+*.md
+export_eletkori_esetek.py

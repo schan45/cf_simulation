@@ -710,3 +710,10 @@ nyilvántartás, nem automatikusan visszatölthető konfigurációs API.
 paraméteradatbázisok. Az in vitro kísérlet, a plazma-PK és a CF-köpetből
 származó mérés eltérő megfigyelési rendszer; az egyikből a másikba történő
 átvitelt minden esetben külön feltevésként kell jelölni.
+
+
+## 14. Terhelésfüggő immun-felépülési állapot (demonstrációs kiegészítés)
+
+A korábbi, állandó immunkonstans mellett a modell egy q(t) felépülési állapotot is követ. A teljes baktériumterhelés N alapján annak célértéke q* = 1 / (1 + N / N_half). Ha q* nagyobb q-nál, a felépülés `immune_recovery_rate_h` sebességgel közelít a célhoz; ha q* kisebb, a visszaesést a külön `immune_recovery_decay_rate_h` paraméter szabályozza. A hatásos clearance I_eff = I_patient (1 + g q). A g érték a megadott tüdőkategória clearance-ét legfeljebb a mild súly szintjéig emeli; a társbetegség-szorzó megmarad.
+
+Az alap demonstrációs beállítások: N_half = 1e8 CFU/mL, felépülési ráta 1/24 h⁻¹, lecsengési ráta 1/(14×24) h⁻¹; az egyensúlyból induló példák az initial_immune_recovery paraméterrel adhatják meg a kezdő q értéket. A lassabb lecsengés memóriát ad a modellnek, így a pillanatnyi baktérium-visszaemelkedés nem törli azonnal a korábban elért immun-felépülést. Ezek feltáró feltevések. A q nem FEV1, a kategóriaváltás nem klinikai előrejelzés, és a képlet nincs CF-adatokon validálva.
