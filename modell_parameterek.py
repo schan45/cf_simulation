@@ -128,8 +128,8 @@ PD_PARAMETERS = {
         drug: PD(
             kill_max_h=row[0], inhibition_max=row[1], ec50_mg_l=row[2],
             hill=2, resistance_fold=16,
-            initial_resistant_fraction=1e-4 if row[0] or row[1] else 0,
-            mutation_per_division=1e-8 if row[0] or row[1] else 0,
+            initial_resistant_fraction=1e-7 if row[0] or row[1] else 0,
+            mutation_per_division=1e-10 if row[0] or row[1] else 0,
             fitness_cost=.05 if row[0] or row[1] else 0,
             provenance="Unfitted demonstration prior; see species/drug evidence table in modell_modszertan.md.",
         )
