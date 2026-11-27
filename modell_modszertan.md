@@ -27,7 +27,7 @@ Az átdolgozás alapjai:
 | Dózis dimenziótlan, nincs helyi koncentrációskála | mg/dózis → becsült helyi mg/L, explicit átváltási paraméterrel |
 | Korlátlan, lineárisan változó R-szint; kiválasztott gyógyszerek hibás indexelése | Gyógyszerenként külön rezisztenciabitek, tényleges szubpopulációk, fix gyógyszersorrend |
 | Általános, nem azonosítható HGT | Nincs HGT; szelekció és születéshez kötött mutáció |
-| Kemény „kihalási” küszöb az ODE-ban | Nincs ilyen küszöb; a detektálási határ csak megfigyelési réteg |
+| Biológiai kihalás kezelése | A faj összpopulációja 10 CFU/mL-nél visszafordíthatatlanul nullázódik; a detektálási padló külön marad |
 | Csak kiválasztott taxonok újranormalizálása | Explicit Others-háttér; a megjelenített teljes összetétel 100% |
 | Paraméterek és egyenletek egy notebookban | Fix modell, szerkeszthető paraméterek, külön futtató |
 | Stabil szimuláció biológiai validációként értelmezve | Forrásadat, átvitt hipotézis és numerikus teszt egyértelmű szétválasztása |
@@ -352,7 +352,26 @@ Nincs visszamutáció, adaptív toleranciaállapot, HGT, immunsejtállapot
 vagy biofilmkompartment. Ezek hiánya **nem annak állítása, hogy biológiailag
 nem léteznek**, hanem az azonosíthatatlan bővítések elkerülése.
 
-### 5.5. Gyorsan „kialakul” vagy szelekcióval felszaporodik a rezisztencia?
+### 5.5. Fajszintű biológiai kihalási küszöb
+
+A modellben a faj teljes abszolút mennyisége \(N_i=\sum_b X_{ib}\). Ha ez a
+küszöb alá csökken, a faj kihaltnak minősül: mind a nyolc rezisztencia-
+fenotípusának mennyisége nullára áll, és a faj a futás hátralévő részében nem
+térhet vissza. A küszöb **10 CFU/mL**, a `mikrobiom_modell.py` fájlban
+`EXTINCTION_THRESHOLD_CFU_ML` néven rögzítve. A kezdeti mennyiség, ha
+legfeljebb ennyi, már kihaltnak számít.
+
+Ez determinisztikus, fajszintű modellezési feltevés; a 10 CFU/mL nem univerzális
+biológiai életképességi határ és nem betegspecifikus mérésből származik. A
+kihalás eseményét az ODE-integrátor követi, majd az összes fajon belüli
+fenotípust megszünteti. A faj kihalása után mutációval sem keletkezhet újra.
+Az `Others` háttér változatlan, mert nem modellezett egyedi fajok összessége.
+
+Ez a szabály különbözik a szintén 1 CFU/mL-es detektálási/ábrázolási padlótól:
+az utóbbi csak a logaritmikus megfigyelést korlátozza, ez a kihalási szabály
+viszont megváltoztatja a szimulált populációt.
+
+### 5.6. Gyorsan „kialakul” vagy szelekcióval felszaporodik a rezisztencia?
 
 Mindkettő lehetséges, és a mechanizmusok elkülönítendők:
 
@@ -553,6 +572,9 @@ I=0,01·0,7·exp(−0,05)≈0,0066586 h⁻¹.
 
 - `solve_ivp(method="LSODA")`: az inhalált bejutás gyors, az azithromycin
   helyi jelenléte lassú, ezért merevségre is alkalmas solver.
+- A solver fajonkénti eseményként követi a 10 CFU/mL-es kihalási küszöb
+  lefelé átlépését; az érintett faj minden fenotípusa nullázódik, és a faj
+  többé nem kerül vissza az ODE aktív állapotába.
 - A horizont minden dózisidőnél szegmensekre bomlik; ugrás kizárólag Q1-ben.
   Nem lép át a solver észrevétlenül egy dózisdiszkontinuitást.
 - Példa: `max_step_h=0.5`, `output_step_h=0.5`, rtol=10⁻⁷, atol=10⁻⁹.

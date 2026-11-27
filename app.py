@@ -16,7 +16,9 @@ import pandas as pd
 import streamlit as st
 
 import modell_parameterek as p
-from mikrobiom_modell import DRUGS, Patient, relative_abundance, simulate
+from mikrobiom_modell import (
+    DRUGS, EXTINCTION_THRESHOLD_CFU_ML, Patient, relative_abundance, simulate,
+)
 from szimulacio_futtatas import save_results
 from ui_adatok import (
     CFU, COUNT, DISEASE_LABELS, DOSE, DRUG, DRUG_LABELS, LOG, LUNG_LABELS,
@@ -157,6 +159,7 @@ if not validation_errors and model is not None:
         "model": asdict(model), "patient": asdict(patient), "initial": initial, "others": others,
         "regimen": [asdict(r) for r in regimen], "days": days, "snapshots": snapshot_days,
         "step": step, "control": with_control, "detection": p.DETECTION_LIMIT_CFU_ML,
+        "extinction_threshold": EXTINCTION_THRESHOLD_CFU_ML,
     }, default=lambda a: a.tolist(), sort_keys=True).encode()).hexdigest()
 
 if st.button("Szimuláció futtatása", type="primary", disabled=bool(validation_errors), key="run"):
@@ -205,13 +208,6 @@ if completed is not None and completed["signature"] != signature:
     st.info("A beállítások megváltoztak. A korábbi eredményt elrejtettük; futtasd újra a szimulációt.")
 elif completed is not None:
     st.header("4. Eredmények")
-    st.success(f"A {completed['days']} napos kutatási szimuláció elkészült.")
-    if completed["warnings"]:
-        with st.expander("Numerikus figyelmeztetések", expanded=True):
-            st.warning("A solver kerekítési maradékokra figyelmeztethet. Ez nem biológiai kihalás. "
-                       "A részletek az alábbiakban láthatók.")
-            for warning in completed["warnings"]:
-                st.code(warning, language=None)
     curves, composition, endpoint, downloads = st.tabs(
         ["Szimulációs görbék", "Összetétel és rezisztencia", "Végső abszolút mennyiségek", "Letöltés"]
     )
@@ -253,3 +249,9 @@ elif completed is not None:
                            "vegeredmeny.csv", mime="text/csv")
         st.caption("A ZIP tartalmazza az ábrákat, idősorokat, dózisokat, fenotípusállapotokat és a tényleges "
                    "futási beállításokat. A betegprofil is bekerül: csak azonosító nélküli adatot adj meg.")
+    if completed["warnings"]:
+            with st.expander("Numerikus figyelmeztetések", expanded=True):
+                st.warning("A solver kerekítési maradékokra figyelmeztethet. Ez nem biológiai kihalás. "
+                           "A részletek az alábbiakban láthatók.")
+                for warning in completed["warnings"]:
+                    st.code(warning, language=None)

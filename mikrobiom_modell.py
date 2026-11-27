@@ -16,6 +16,7 @@ from scipy.special import expit
 
 Array = NDArray[np.float64]
 DRUGS = ("tobramycin", "aztreonam", "azithromycin")
+EXTINCTION_THRESHOLD_CFU_ML = 10.0
 PHENOTYPES = np.array(list(product((0, 1), repeat=3)), dtype=int)
 COMORBIDITIES = (
     "pancreatic_insufficiency", "cf_related_diabetes",
@@ -443,6 +444,9 @@ def simulate(
     state = np.zeros(system.size)
     initial = np.array([initial_cfu_ml[s] for s in model.ecology.species])
     state[:8 * system.n] = (initial[:, None] * system.initial_p).ravel()
+    phenotype_state = state[:8 * system.n].reshape(system.n, 8)
+    initially_extinct = initial <= EXTINCTION_THRESHOLD_CFU_ML
+    phenotype_state[initially_extinct] = 0
     samples = np.empty((len(times), system.size))
     samples[0] = state
     by_time: dict[float, list[DoseEvent]] = {}
@@ -453,20 +457,55 @@ def simulate(
     for left, right in zip(bounds[:-1], bounds[1:]):
         for event in by_time.get(left, []):
             state[system.pk_slices[event.drug].start] += event.mg
-        selected = np.flatnonzero((times > left) & (times <= right))
-        solution = solve_ivp(
-            system.rhs, (left, right), state, method="LSODA",
-            t_eval=times[selected], max_step=max_step_h, rtol=rtol, atol=atol,
-        )
-        if not solution.success:
-            raise RuntimeError(f"ODE integration failed at {left} h: {solution.message}")
-        block = solution.y.T
-        if not np.all(np.isfinite(block)) or np.any(block < -50 * atol):
-            raise FloatingPointError("Nonfinite or materially negative state; review parameters/tolerances.")
-        corrections += int(np.count_nonzero(block < 0))
-        block = np.maximum(block, 0)
-        samples[selected] = block
-        state = block[-1].copy()
+        current = left
+        while current < right:
+            y = state[:8 * system.n].reshape(system.n, 8)
+            active = np.flatnonzero(y.sum(axis=1) > 0)
+            extinction_events = []
+            for species_index in active:
+                def crosses_extinction(_time_h: float, values: Array, i: int = int(species_index)) -> float:
+                    return float(values[8 * i:8 * (i + 1)].sum() - EXTINCTION_THRESHOLD_CFU_ML)
+
+                crosses_extinction.terminal = True
+                crosses_extinction.direction = -1
+                extinction_events.append(crosses_extinction)
+            selected = np.flatnonzero((times > current) & (times <= right))
+            solution = solve_ivp(
+                system.rhs, (current, right), state, method="LSODA",
+                t_eval=times[selected] if len(selected) else None,
+                events=extinction_events or None,
+                max_step=max_step_h, rtol=rtol, atol=atol,
+            )
+            if not solution.success:
+                raise RuntimeError(f"ODE integration failed at {current} h: {solution.message}")
+            block = np.asarray(solution.y, dtype=float)
+            if block.size == 0:
+                block = np.empty((0, system.size))
+            else:
+                block = block.T
+            if not np.all(np.isfinite(block)) or np.any(block < -50 * atol):
+                raise FloatingPointError("Nonfinite or materially negative state; review parameters/tolerances.")
+            corrections += int(np.count_nonzero(block < 0))
+            block = np.maximum(block, 0)
+            if len(selected) and len(block):
+                samples[selected[:len(block)]] = block
+            if solution.status == 1:
+                event_index = next(i for i, hits in enumerate(solution.t_events) if len(hits))
+                current = float(solution.t_events[event_index][-1])
+                state = solution.y_events[event_index][-1].copy()
+                y = state[:8 * system.n].reshape(system.n, 8)
+                extinct_now = set(np.flatnonzero(
+                    y.sum(axis=1) <= EXTINCTION_THRESHOLD_CFU_ML
+                ).tolist())
+                extinct_now.update(
+                    i for i, hits in enumerate(solution.t_events) if len(hits)
+                )
+                y[list(extinct_now)] = 0
+                exact_event_samples = np.flatnonzero(np.isclose(times, current, rtol=0, atol=1e-9))
+                samples[exact_event_samples] = state
+            else:
+                current = right
+                state = block[-1].copy()
     if corrections:
         warnings.warn(
             f"{corrections} negative solver-roundoff entries (<=50*atol) set to zero; "

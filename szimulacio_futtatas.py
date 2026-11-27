@@ -16,7 +16,7 @@ import numpy as np
 
 import modell_parameterek as parameters
 from mikrobiom_modell import (
-    DRUGS, PHENOTYPES, DailyDose, Model, Patient, Result, initial_from_log10,
+    DRUGS, EXTINCTION_THRESHOLD_CFU_ML, PHENOTYPES, DailyDose, Model, Patient, Result, initial_from_log10,
     initial_from_relative, log10_observation, simulate,
 )
 
@@ -209,7 +209,9 @@ def save_results(
         "initial_cfu_ml": dict(initial_cfu_ml), "initial_provenance": initial_provenance,
         "others_cfu_ml": result.others_cfu_ml, "regimen": [asdict(row) for row in regimen],
         "snapshot_days": list(snapshot_days), "duration_days": float(result.time_h[-1] / 24),
-        "detection_limit_cfu_ml": detection_limit, "solver": "LSODA segmented at dose events",
+        "detection_limit_cfu_ml": detection_limit,
+        "solver": "LSODA segmented at dose and extinction events",
+        "extinction_threshold_cfu_ml": EXTINCTION_THRESHOLD_CFU_ML,
         "solver_settings": dict(solver_settings), "roundoff_corrections": result.roundoff_corrections,
         "versions": {"numpy": np.__version__, "scipy": scipy.__version__, "matplotlib": matplotlib.__version__},
     }
